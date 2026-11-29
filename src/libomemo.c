@@ -484,6 +484,14 @@ int omemo_bundle_export(omemo_bundle * bundle_p, char ** publish) {
   *publish = out;
 
 cleanup:
+  if (publish_node_p) {
+    // detach the nodes owned by the bundle before freeing the wrapper
+    mxmlRemove(bundle_p->signed_pk_node_p);
+    mxmlRemove(bundle_p->signature_node_p);
+    mxmlRemove(bundle_p->identity_key_node_p);
+    mxmlRemove(bundle_p->pre_keys_node_p);
+    mxmlDelete(publish_node_p);
+  }
   free(node_value);
 
   return ret_val;
@@ -934,6 +942,11 @@ int omemo_devicelist_export(omemo_devicelist * dl_p, char ** xml_p) {
   mxmlAdd(item_node_p, MXML_ADD_AFTER, MXML_ADD_TO_PARENT, dl_p->list_node_p);
 
   char * xml = mxmlSaveAllocString(publish_node_p, MXML_NO_CALLBACK);
+
+  // detach the list node owned by the devicelist before freeing the wrapper
+  mxmlRemove(dl_p->list_node_p);
+  mxmlDelete(publish_node_p);
+
   if (!xml) {
     return OMEMO_ERR;
   }
@@ -1150,7 +1163,7 @@ int omemo_message_prepare_encryption(char * outgoing_message, uint32_t sender_de
     goto cleanup;
   }
 
-  mxmlRemove(body_node_p);
+  mxmlDelete(body_node_p);
 
   payload_b64 = g_base64_encode(ct_p, ct_len);
   payload_node_p = mxmlNewElement(MXML_NO_PARENT, PAYLOAD_NODE_NAME);

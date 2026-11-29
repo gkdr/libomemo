@@ -339,7 +339,9 @@ void test_bundle_set_signed_pre_key(void ** state) {
   mxml_node_t * spkn_p = bundle_p->signed_pk_node_p;
   assert_ptr_not_equal(spkn_p, (void *) 0);
   assert_string_equal(mxmlElementGetAttr(spkn_p, SIGNED_PRE_KEY_NODE_ID_ATTR_NAME), "1");
-  assert_string_equal(mxmlGetOpaque(spkn_p), g_base64_encode(&data[0], 4));
+  gchar * data_b64 = g_base64_encode(&data[0], 4);
+  assert_string_equal(mxmlGetOpaque(spkn_p), data_b64);
+  g_free(data_b64);
 
   omemo_bundle_destroy(bundle_p);
 }
@@ -355,7 +357,9 @@ void test_bundle_set_signature(void ** state) {
 
   mxml_node_t * signature_p = bundle_p->signature_node_p;
   assert_ptr_not_equal(signature_p, (void *) 0);
-  assert_string_equal(mxmlGetOpaque(signature_p), g_base64_encode(&data[0], 4));
+  gchar * data_b64 = g_base64_encode(&data[0], 4);
+  assert_string_equal(mxmlGetOpaque(signature_p), data_b64);
+  g_free(data_b64);
 
   omemo_bundle_destroy(bundle_p);
 }
@@ -370,7 +374,9 @@ void test_bundle_set_identity_key(void ** state) {
   assert_int_equal(omemo_bundle_set_identity_key(bundle_p, &data[0], 4), 0);
 
   assert_ptr_not_equal(bundle_p->identity_key_node_p, (void *) 0);
-  assert_string_equal(mxmlGetOpaque(bundle_p->identity_key_node_p), g_base64_encode(&data[0], 4));
+  gchar * data_b64 = g_base64_encode(&data[0], 4);
+  assert_string_equal(mxmlGetOpaque(bundle_p->identity_key_node_p), data_b64);
+  g_free(data_b64);
 
   omemo_bundle_destroy(bundle_p);
 }
@@ -391,7 +397,9 @@ void test_bundle_add_pre_key(void ** state) {
   pre_key_node_p = mxmlGetParent(pre_key_node_p);
   assert_ptr_not_equal(pre_key_node_p, (void *) 0);
   assert_string_equal(mxmlElementGetAttr(pre_key_node_p, PRE_KEY_NODE_ID_ATTR_NAME), "1");
-  assert_string_equal(mxmlGetOpaque(pre_key_node_p), g_base64_encode(&data[0], 4));
+  gchar * data_b64 = g_base64_encode(&data[0], 4);
+  assert_string_equal(mxmlGetOpaque(pre_key_node_p), data_b64);
+  g_free(data_b64);
 
   mxml_node_t * pk_node_before = bundle_p->pre_keys_node_p;
   uint8_t data2[] = {0xBA, 0xDF, 0xEE, 0x75};
@@ -402,7 +410,9 @@ void test_bundle_add_pre_key(void ** state) {
   pre_key_node_p = mxmlGetNextSibling(pre_key_node_p);
   assert_ptr_not_equal(pre_key_node_p, (void *) 0);
   assert_string_equal(mxmlElementGetAttr(pre_key_node_p, PRE_KEY_NODE_ID_ATTR_NAME), "2");
-  assert_string_equal(mxmlGetOpaque(pre_key_node_p), g_base64_encode(&data2[0], 4));
+  data_b64 = g_base64_encode(&data2[0], 4);
+  assert_string_equal(mxmlGetOpaque(pre_key_node_p), data_b64);
+  g_free(data_b64);
 
   omemo_bundle_destroy(bundle_p);
 }
@@ -793,6 +803,7 @@ void test_message_get_encrypted_key(void ** state) {
   assert_int_equal(key_len, 4);
   assert_memory_equal(key_p, data, key_len);
 
+  free(key_p);
   omemo_message_destroy(msg_p);
 }
 
@@ -876,6 +887,7 @@ void test_message_get_encrypted_key_after_iv(void ** state) {
   assert_int_equal(key_len, 4);
   assert_memory_equal(key_p, data, key_len);
 
+  free(key_p);
   omemo_message_destroy(msg_p);
 }
 
@@ -1241,6 +1253,7 @@ void test_message_encrypt_decrypt(void ** state) {
   mxml_node_t * body_text_node_p = mxmlFindPath(message_node_decrypted_p, "body");
   assert_string_equal(mxmlGetOpaque(body_text_node_p), "hello");
 
+  mxmlDelete(message_node_decrypted_p);
   omemo_message_destroy(msg_out_p);
   omemo_message_destroy(msg_in_p);
   free(xml_out);
@@ -1296,6 +1309,7 @@ void test_message_encrypt_decrypt_with_extra_nodes(void ** state) {
   mxml_node_t * body_text_node_p = mxmlFindPath(message_node_decrypted_p, "body");
   assert_string_equal(mxmlGetOpaque(body_text_node_p), "hello");
 
+  mxmlDelete(message_node_decrypted_p);
   omemo_message_destroy(msg_out_p);
   omemo_message_destroy(msg_in_p);
   free(xml_out);
@@ -1337,6 +1351,7 @@ void test_message_encrypt_decrypt_with_added_body(void ** state) {
   mxml_node_t * body_text_node_p = mxmlFindPath(message_node_decrypted_p, "body");
   assert_string_equal(mxmlGetOpaque(body_text_node_p), "hello");
 
+  mxmlDelete(message_node_decrypted_p);
   omemo_message_destroy(msg_out_p);
   omemo_message_destroy(msg_in_p);
   free(xml_out);
@@ -1381,6 +1396,7 @@ void test_message_encrypt_decrypt_with_added_eme(void ** state) {
   mxml_node_t * eme_node_p = mxmlFindPath(message_node_decrypted_p, "encryption");
   assert_ptr_equal(eme_node_p, (void *) 0);
 
+  mxmlDelete(message_node_decrypted_p);
   omemo_message_destroy(msg_out_p);
   omemo_message_destroy(msg_in_p);
   free(xml_out);
@@ -1398,9 +1414,13 @@ void test_message_get_names(void ** state) {
   omemo_message * msg_p;
   assert_int_equal(omemo_message_prepare_encryption(msg, 1337, &crypto, OMEMO_STRIP_NONE, &msg_p), 0);
   assert_string_equal(omemo_message_get_sender_name_full(msg_p), "alice@example.com/hurr");
-  assert_string_equal(omemo_message_get_sender_name_bare(msg_p), "alice@example.com");
+  char * sender_bare = omemo_message_get_sender_name_bare(msg_p);
+  assert_string_equal(sender_bare, "alice@example.com");
+  free(sender_bare);
   assert_string_equal(omemo_message_get_recipient_name_full(msg_p), "bob@example.com");
-  assert_string_equal(omemo_message_get_recipient_name_bare(msg_p), "bob@example.com");
+  char * recipient_bare = omemo_message_get_recipient_name_bare(msg_p);
+  assert_string_equal(recipient_bare, "bob@example.com");
+  free(recipient_bare);
 
   omemo_message_destroy(msg_p);
 }
