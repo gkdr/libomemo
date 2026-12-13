@@ -391,15 +391,16 @@ int omemo_bundle_get_random_pre_key(omemo_bundle * bundle_p, uint32_t * pre_key_
     goto cleanup;
   }
 
-  ret_val = expect_next_node(bundle_p->pre_keys_node_p, mxmlGetFirstChild, PRE_KEY_NODE_NAME, &pre_key_node_p);
-  if (ret_val) {
+  pre_key_node_p = mxmlFindElement(bundle_p->pre_keys_node_p, bundle_p->pre_keys_node_p, PRE_KEY_NODE_NAME, (void *) 0, (void *) 0, MXML_DESCEND_FIRST);
+  if (!pre_key_node_p) {
+    ret_val = OMEMO_ERR_MALFORMED_XML;
     goto cleanup;
   }
 
   random = g_random_int_range(0, bundle_p->pre_keys_amount);
   next_p = pre_key_node_p;
   for (int i = 0; i < random; i++) {
-    next_p = mxmlGetNextSibling(next_p);
+    next_p = mxmlFindElement(next_p, bundle_p->pre_keys_node_p, PRE_KEY_NODE_NAME, (void *) 0, (void *) 0, MXML_NO_DESCEND);
     if (!next_p) {
       log_err("failed to forward pointer to desired item %d out of %zu items at index %d", random, bundle_p->pre_keys_amount, i);
       ret_val = OMEMO_ERR_MALFORMED_BUNDLE;
@@ -546,61 +547,55 @@ int omemo_bundle_import (const char * received_bundle, omemo_bundle ** bundle_pp
   }
   bundle_p->device_id = device_id;
 
-  item_node_p = mxmlFindPath(items_node_p, ITEM_NODE_NAME);
+  item_node_p = mxmlFindElement(items_node_p, items_node_p, ITEM_NODE_NAME, (void *) 0, (void *) 0, MXML_DESCEND_FIRST);
   if (!item_node_p) {
     ret_val = OMEMO_ERR_MALFORMED_BUNDLE_NO_ITEM_ELEM;
     goto cleanup;
   }
 
-  bundle_node_p = mxmlFindPath(item_node_p, BUNDLE_NODE_NAME);
+  bundle_node_p = mxmlFindElement(item_node_p, item_node_p, BUNDLE_NODE_NAME, (void *) 0, (void *) 0, MXML_DESCEND_FIRST);
   if (!bundle_node_p) {
     ret_val = OMEMO_ERR_MALFORMED_BUNDLE_NO_BUNDLE_ELEM;
     goto cleanup;
   }
 
-  signed_pk_node_p = mxmlFindPath(bundle_node_p, SIGNED_PRE_KEY_NODE_NAME);
+  signed_pk_node_p = mxmlFindElement(bundle_node_p, bundle_node_p, SIGNED_PRE_KEY_NODE_NAME, (void *) 0, (void *) 0, MXML_DESCEND_FIRST);
   if (!signed_pk_node_p) {
     ret_val = OMEMO_ERR_MALFORMED_BUNDLE_NO_SPK_ELEM;
     goto cleanup;
   }
-  signed_pk_node_p = mxmlGetParent(signed_pk_node_p);
   bundle_p->signed_pk_node_p = signed_pk_node_p;
 
-  signature_node_p = mxmlFindPath(bundle_node_p, SIGNATURE_NODE_NAME);
+  signature_node_p = mxmlFindElement(bundle_node_p, bundle_node_p, SIGNATURE_NODE_NAME, (void *) 0, (void *) 0, MXML_DESCEND_FIRST);
   if (!signature_node_p) {
     ret_val = OMEMO_ERR_MALFORMED_BUNDLE_NO_SIG_ELEM;
     goto cleanup;
   }
-  signature_node_p = mxmlGetParent(signature_node_p);
   bundle_p->signature_node_p = signature_node_p;
 
-  identity_key_node_p = mxmlFindPath(bundle_node_p, IDENTITY_KEY_NODE_NAME);
+  identity_key_node_p = mxmlFindElement(bundle_node_p, bundle_node_p, IDENTITY_KEY_NODE_NAME, (void *) 0, (void *) 0, MXML_DESCEND_FIRST);
   if (!identity_key_node_p) {
     ret_val = OMEMO_ERR_MALFORMED_BUNDLE_NO_IK_ELEM;
     goto cleanup;
   }
-  identity_key_node_p = mxmlGetParent(identity_key_node_p);
   bundle_p->identity_key_node_p = identity_key_node_p;
 
-  prekeys_node_p = mxmlFindPath(bundle_node_p, PREKEYS_NODE_NAME);
+  prekeys_node_p = mxmlFindElement(bundle_node_p, bundle_node_p, PREKEYS_NODE_NAME, (void *) 0, (void *) 0, MXML_DESCEND_FIRST);
   if (!prekeys_node_p) {
     ret_val = OMEMO_ERR_MALFORMED_BUNDLE_NO_PREKEYS_ELEM;
     goto cleanup;
   }
   bundle_p->pre_keys_node_p = prekeys_node_p;
 
-  pre_key_node_p = mxmlFindPath(prekeys_node_p, PRE_KEY_NODE_NAME);
+  pre_key_node_p = mxmlFindElement(prekeys_node_p, prekeys_node_p, PRE_KEY_NODE_NAME, (void *) 0, (void *) 0, MXML_DESCEND_FIRST);
   if (!pre_key_node_p) {
     ret_val = OMEMO_ERR_MALFORMED_BUNDLE_NO_PREKEY_ELEM;
     goto cleanup;
   }
-  pre_key_node_p = mxmlGetParent(pre_key_node_p);
-  pre_keys_count++;
-  pre_key_node_p = mxmlGetNextSibling(pre_key_node_p);
 
   while (pre_key_node_p) {
     pre_keys_count++;
-    pre_key_node_p = mxmlGetNextSibling(pre_key_node_p);
+    pre_key_node_p = mxmlFindElement(pre_key_node_p, prekeys_node_p, PRE_KEY_NODE_NAME, (void *) 0, (void *) 0, MXML_NO_DESCEND);
   }
   bundle_p->pre_keys_amount = pre_keys_count;
 
@@ -723,7 +718,7 @@ int omemo_devicelist_import(char * received_devicelist, const char * from, omemo
     goto cleanup;
   }
 
-  item_node_p = mxmlGetFirstChild(items_node_p);
+  item_node_p = mxmlFindElement(items_node_p, items_node_p, (void *) 0, (void *) 0, (void *) 0, MXML_DESCEND_FIRST);
   if (!item_node_p) {
     // valid empty response; no child elements at all
     ret_val = 0;
@@ -743,8 +738,8 @@ int omemo_devicelist_import(char * received_devicelist, const char * from, omemo
     goto cleanup;
   }
 
-  ret_val = expect_next_node(item_node_p, mxmlGetFirstChild, LIST_NODE_NAME, &list_node_p);
-  if (ret_val) {
+  list_node_p = mxmlFindElement(item_node_p, item_node_p, (void *) 0, (void *) 0, (void *) 0, MXML_DESCEND_FIRST);
+  if (!list_node_p || strncmp(mxmlGetElement(list_node_p), LIST_NODE_NAME, strlen(LIST_NODE_NAME))) {
     ret_val = OMEMO_ERR_MALFORMED_DEVICELIST_NO_LIST_ELEM;
     goto cleanup;
   }
@@ -753,9 +748,9 @@ int omemo_devicelist_import(char * received_devicelist, const char * from, omemo
   mxmlRemove(list_node_p);
   dl_p->list_node_p = list_node_p;
 
-  ret_val = expect_next_node(list_node_p, mxmlGetFirstChild, DEVICE_NODE_NAME, &device_node_p);
-  if (ret_val) {
-    // another variant of valid empty list: a <list> element inside an <item> element, buz with no children
+  device_node_p = mxmlFindElement(list_node_p, list_node_p, DEVICE_NODE_NAME, (void *) 0, (void *) 0, MXML_DESCEND_FIRST);
+  if (!device_node_p) {
+    // another variant of valid empty list: a <list> element inside an <item> element, but with no <device> elements
     ret_val = 0;
     *dl_pp = dl_p;
     goto cleanup;
@@ -781,7 +776,7 @@ int omemo_devicelist_import(char * received_devicelist, const char * from, omemo
     *id_temp_p = strtol(id_string, (void *) 0, 0);
     id_list_p = g_list_append(id_list_p, id_temp_p);
 
-    device_node_p = mxmlGetNextSibling(device_node_p);
+    device_node_p = mxmlFindElement(device_node_p, list_node_p, DEVICE_NODE_NAME, (void *) 0, (void *) 0, MXML_NO_DESCEND);
   }
   dl_p->id_list_p = id_list_p;
 

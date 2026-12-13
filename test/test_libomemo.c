@@ -127,6 +127,38 @@ void test_devicelist_import_empty_alt(void ** state) {
   omemo_devicelist_destroy(dl_p);
 }
 
+/**
+ * Imports a devicelist whose list a client published with line breaks between the elements.
+ * The <items> and <item> around it come from the server and are compact.
+ */
+void test_devicelist_import_whitespace(void ** state) {
+  (void) state;
+
+  char * devicelist_whitespace = "<items node='eu.siacs.conversations.axolotl.devicelist'>"
+                                   "<item>"
+                                     "<list xmlns='eu.siacs.conversations.axolotl'>\n"
+                                       "<device id='4223' />\n"
+                                       "<device id='1337' />\n"
+                                     "</list>"
+                                   "</item>"
+                                 "</items>";
+
+  omemo_devicelist * dl_p;
+  assert_int_equal(omemo_devicelist_import(devicelist_whitespace, "bob", &dl_p), 0);
+  assert_string_equal(mxmlGetElement(dl_p->list_node_p), "list");
+  assert_ptr_not_equal(dl_p->id_list_p, (void *) 0);
+
+  uint32_t * id_p = dl_p->id_list_p->data;
+  assert_int_equal(*id_p, 4223);
+
+  id_p = dl_p->id_list_p->next->data;
+  assert_int_equal(*id_p, 1337);
+
+  assert_ptr_equal(dl_p->id_list_p->next->next, (void *) 0);
+
+  omemo_devicelist_destroy(dl_p);
+}
+
 void test_devicelist_add(void ** state) {
   (void) state;
 
@@ -610,6 +642,67 @@ void test_bundle_import(void ** state) {
   assert_string_equal(mxmlGetElement(bundle_p->pre_keys_node_p), "prekeys");
 
   assert_int_equal(bundle_p->pre_keys_amount, 4);
+
+  omemo_bundle_destroy(bundle_p);
+}
+
+/**
+ * Imports a bundle with line breaks between the elements, as some clients might send it, and still finds every key.
+ * The <items> and <item> around it come from the server and are compact.
+ */
+void test_bundle_import_whitespace(void ** state) {
+  (void) state;
+
+  char * bundle_whitespace = "<items node='eu.siacs.conversations.axolotl.bundles:31415'>"
+                               "<item>"
+                                 "<bundle xmlns='eu.siacs.conversations.axolotl'>\n"
+                                   "<signedPreKeyPublic signedPreKeyId='1'>sWsAtQ==</signedPreKeyPublic>\n"
+                                   "<signedPreKeySignature>sWsAtQ==</signedPreKeySignature>\n"
+                                   "<identityKey>sWsAtQ==</identityKey>\n"
+                                   "<prekeys>\n"
+                                     "<preKeyPublic preKeyId='10'>sWsAtQ==</preKeyPublic>\n"
+                                     "<preKeyPublic preKeyId='20'>sWsAtQ==</preKeyPublic>\n"
+                                     "<preKeyPublic preKeyId='30'>sWsAtQ==</preKeyPublic>\n"
+                                     "<preKeyPublic preKeyId='40'>sWsAtQ==</preKeyPublic>\n"
+                                   "</prekeys>\n"
+                                 "</bundle>"
+                               "</item>"
+                             "</items>";
+
+  omemo_bundle * bundle_p = (void *) 0;
+  assert_int_equal(omemo_bundle_import(bundle_whitespace, &bundle_p), 0);
+  assert_string_equal(bundle_p->device_id, "31415");
+
+  assert_ptr_not_equal(bundle_p->signed_pk_node_p, (void *) 0);
+  assert_string_equal(mxmlGetElement(bundle_p->signed_pk_node_p), "signedPreKeyPublic");
+
+  assert_ptr_not_equal(bundle_p->signature_node_p, (void *) 0);
+  assert_string_equal(mxmlGetElement(bundle_p->signature_node_p), "signedPreKeySignature");
+
+  assert_ptr_not_equal(bundle_p->identity_key_node_p, (void *) 0);
+  assert_string_equal(mxmlGetElement(bundle_p->identity_key_node_p), "identityKey");
+
+  assert_ptr_not_equal(bundle_p->pre_keys_node_p, (void *) 0);
+  assert_string_equal(mxmlGetElement(bundle_p->pre_keys_node_p), "prekeys");
+
+  assert_int_equal(bundle_p->pre_keys_amount, 4);
+
+  uint32_t pre_key_id = 0;
+  uint8_t * data_p = (void *) 0;
+  size_t data_len;
+
+  assert_int_equal(omemo_bundle_get_signed_pre_key(bundle_p, &pre_key_id, &data_p, &data_len), 0);
+  assert_int_equal(pre_key_id, 1);
+  assert_int_equal(data_len, 4);
+  free(data_p);
+
+  for (int i = 0; i < 20; i++) {
+    data_p = (void *) 0;
+    assert_int_equal(omemo_bundle_get_random_pre_key(bundle_p, &pre_key_id, &data_p, &data_len), 0);
+    assert_true(pre_key_id == 10 || pre_key_id == 20 || pre_key_id == 30 || pre_key_id == 40);
+    assert_int_equal(data_len, 4);
+    free(data_p);
+  }
 
   omemo_bundle_destroy(bundle_p);
 }
@@ -1431,6 +1524,7 @@ int main(void) {
       cmocka_unit_test(test_devicelist_import),
       cmocka_unit_test(test_devicelist_import_empty),
       cmocka_unit_test(test_devicelist_import_empty_alt),
+      cmocka_unit_test(test_devicelist_import_whitespace),
       cmocka_unit_test(test_devicelist_add),
       cmocka_unit_test(test_devicelist_contains_id),
       cmocka_unit_test(test_devicelist_remove),
@@ -1449,6 +1543,7 @@ int main(void) {
       cmocka_unit_test(test_bundle_get_pep_node_name),
       cmocka_unit_test(test_bundle_import_malformed),
       cmocka_unit_test(test_bundle_import),
+      cmocka_unit_test(test_bundle_import_whitespace),
       cmocka_unit_test(test_bundle_get_device_id),
       cmocka_unit_test(test_bundle_get_signed_pre_key),
       cmocka_unit_test(test_bundle_get_signature),

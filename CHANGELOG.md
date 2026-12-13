@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 ### Fixed
 - Switched to `pkg-config` to find libgcrypt, as some distributions (e.g. Debian 13) don't ship `libgcrypt-config` anymore.
+- Bundles and devicelists with whitespace between the elements, as e.g. Psi+ publishes them, are now imported correctly. (see [lurch#173](https://github.com/gkdr/lurch/issues/173))
 
 ## [0.8.2] - 2026-11-22
 ### Changed
