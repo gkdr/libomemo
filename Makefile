@@ -21,8 +21,7 @@ SQLITE3_LDFLAGS ?= $(shell $(PKG_CONFIG) --libs sqlite3)
 MXML_CFLAGS ?= $(shell $(PKG_CONFIG) --cflags mxml)
 MXML_LDFLAGS ?= $(shell $(PKG_CONFIG) --libs mxml)
 
-LIBGCRYPT_CONFIG ?= libgcrypt-config
-LIBGCRYPT_LDFLAGS ?= $(shell $(LIBGCRYPT_CONFIG) --libs)
+LIBGCRYPT_LDFLAGS ?= $(shell $(PKG_CONFIG) --libs libgcrypt)
 
 SDIR = src
 BDIR = build
